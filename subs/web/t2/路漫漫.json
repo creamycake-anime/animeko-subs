@@ -6,9 +6,9 @@
   "arguments": {
     "name": "路漫漫",
     "description": "",
-    "iconUrl": "https://www.lmm22.com/template/jable/statics/icon/apple-touch-icon.png",
+    "iconUrl": "https://www.lmm21.com/template/jable/statics/icon/apple-touch-icon.png",
     "searchConfig": {
-      "searchUrl": "https://www.lmm22.com/index.php/ajax/suggest?mid=1&wd={keyword}",
+      "searchUrl": "https://www.lmm21.com/index.php/ajax/suggest.html?mid=1&wd={keyword}",
       "searchUseOnlyFirstWord": true,
       "searchRemoveSpecial": true,
       "subjectFormatId": "json-path-indexed",
@@ -43,13 +43,13 @@
           "referer": ""
         }
       },
-      "rawBaseUrl": "https://www.lmm22.com"
+      "rawBaseUrl": "https://www.lmm21.com"
     },
     "tier": 2,
     "channelTiers": {
       "dev云播": 1,
       "dp云播": 1,
-      "聚合线路": 1,
+      "聚合线路": 2,
       "box聚合": 6,
       "qq云播": 6
     }

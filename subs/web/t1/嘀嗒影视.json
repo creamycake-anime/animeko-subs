@@ -5,9 +5,9 @@
   "arguments": {
     "name": "嘀嗒影视",
     "description": "",
-    "iconUrl": "https://www.didahd.pro/template/mytheme/statics/img/favicon.ico",
+    "iconUrl": "https://www.didahd.xyz/template/mytheme/statics/img/favicon.ico",
     "searchConfig": {
-      "searchUrl": "https://www.didahd.pro/search/-------------.html?wd={keyword}&submit=",
+      "searchUrl": "https://www.didahd.xyz/search/-------------.html?wd={keyword}&submit=",
       "searchUseOnlyFirstWord": true,
       "subjectFormatId": "a",
       "selectorSubjectFormatA": {
