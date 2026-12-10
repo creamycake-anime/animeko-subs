@@ -148,6 +148,24 @@ class EvalTest(unittest.TestCase):
         self.assertIsNone(stats["ttp"])
         self.assertEqual(report.capability_tier(stats), "T5")
 
+    def test_quick_failure_stays_counted_when_deep_sample_plays(self):
+        self.write_played_report({"ran": True, "ok": False, "error": "timeout"})
+        save(self.root / "deep/t3-测试源/deep.json", {
+            "source": "测试源", "tier": "t3", "runs": [{"subjectId": "1", "subjectName": "测试番",
+                "channels": [{"channel": "线路1", "probe": {"mediaAnalysis": {
+                    "available": True, "playback": playback(1000),
+                    "video": {"width": 1920, "height": 1080, "codec": "h264"},
+                }}}],
+            }],
+        })
+        report = self.report()
+        agg = report.aggregate(report.load_subjects(), report.load_deep())["测试源"]
+        stats = report.channel_stats("测试源", "线路1", agg["channels"]["线路1"], 1)
+        self.assertEqual((stats["ok_sids"], stats["fail_sids"]), ({"1"}, {"1"}))
+        self.assertEqual(report.flaky_sids(stats), {"1"})
+        self.assertEqual(report.per_subject_cells(stats, ["1"]), ["⚠️"])
+        self.assertEqual(report.playable_cell(stats), "1/1 ⚠️1")
+
     def test_t0_requires_stable_playback_on_enough_subjects(self):
         report = self.report()
 
@@ -161,6 +179,9 @@ class EvalTest(unittest.TestCase):
         self.assertEqual(tier(9, 10), "T1")  # 有失败
         self.assertEqual(tier(1, 5), "T1")
         self.assertEqual(tier(3, 5, ignore_stability=True), "T0")
+        # 偶发失败: 5 部番都播成过, 但其中一部在快测时失败过
+        self.assertEqual(tier(5, 5, ok_sids={"1", "2", "3", "4", "5"}, fail_sids={"3"}), "T1")
+        self.assertEqual(tier(5, 5, ok_sids={"1", "2", "3", "4", "5"}, fail_sids={"3"}, ignore_stability=True), "T0")
         self.assertEqual(tier(3, 5, br=1300000), "T2")  # 指标本来就不到 T1 的不受影响
         # 稳定性只压低, 不抬高: 指标只够 T3 的线路再稳定也是 T3
         self.assertEqual(tier(5, 5, br=1100000), "T3")

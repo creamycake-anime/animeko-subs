@@ -152,12 +152,12 @@ def subj_name(sid, sd):
 
 
 def per_subject_cells(st, sids, source=None):
-    """每部番一格: ✅可播 / ❌失败 / ⊘ 该站未收录 / — 未出现."""
+    """每部番一格: ✅可播 / ⚠️播成过但也失败过 / ❌失败 / ⊘ 该站未收录 / — 未出现."""
     out = []
     unlisted = UNLISTED.get(source, set())
     for sid in sids:
         if sid in st["ok_sids"]:
-            out.append("✅")
+            out.append("⚠️" if sid in st.get("fail_sids", ()) else "✅")
         elif sid in st["appear_sids"]:
             out.append("❌")
         elif sid in unlisted:
@@ -298,7 +298,7 @@ def aggregate(subjects, deep):
             return channels.setdefault(cname, {
                 "res": [], "brs": [], "brs_quick": [], "brs_deep": [], "br_by_sid": {},
                 "ttp": [], "codecs": [], "ok_subjects": set(),
-                "appear": set(), "fails": [], "adsusp": [],
+                "appear": set(), "fails": [], "fail_subjects": set(), "adsusp": [],
             })
 
         attempted_sids = set()
@@ -350,15 +350,18 @@ def aggregate(subjects, deep):
                             c["ttp"].append(su)
                     else:
                         c["fails"].append((sd["name"], summarize_probe_fail(probe)))
+                        c["fail_subjects"].add(sid)
                 for r in resolve.get("extractResults", []):
                     cn = mid2ch.get((r.get("candidate") or {}).get("mediaId"))
                     c = ch_entry(cn)
                     c["appear"].add(sid)
                     if not r.get("ok"):
                         c["fails"].append((sd["name"], summarize_fail(r)))
+                        c["fail_subjects"].add(sid)
 
         # deep 长播 (基础 28s, 检出疑似广告时延长) 的实测数据并入线路聚合 (比 4s 快测更可靠);
-        # deep 实播成功也算可播证据 (失败不算 ❌: deep 是二次解析, 可能只是 URL 过期)
+        # deep 实播成功也算可播证据 (失败不算 ❌: deep 是二次解析, 可能只是 URL 过期).
+        # 快测失败过的番即使在这里播成, 仍留在 fail_subjects 里: 偶发失败照样计入稳定性.
         for run in (deep.get(source) or {}).get("runs", []):
             rsid = str(run.get("subjectId"))
             for dc in run.get("channels", []):
@@ -435,12 +438,17 @@ def channel_stats(source, cname, c, n_subjects):
             "br_quick": list(c["brs_quick"]), "br_deep": list(c["brs_deep"]), "br_by_sid": dict(c["br_by_sid"]),
             "ttp": ttp, "codec": codec, "fails": c["fails"],
             "top_reason": top_reason, "appear": len(c["appear"]),
-            "ok_sids": set(c["ok_subjects"]), "appear_sids": set(c["appear"])}
+            "ok_sids": set(c["ok_subjects"]), "appear_sids": set(c["appear"]),
+            "fail_sids": set(c["fail_subjects"])}
 
 
 def fail_reason(st, n_subjects):
     """线路表「失败原因」列: 没在全部番上播成功 (含解析到但播放失败) 时给出最常见的失败原因."""
-    return st["top_reason"] if (st["top_reason"] and st["ok_n"] < max(n_subjects, st["appear"])) else ""
+    if not st["top_reason"]:
+        return ""
+    if st["ok_n"] < max(n_subjects, st["appear"]):
+        return st["top_reason"]
+    return f"偶发: {st['top_reason']}" if flaky_sids(st) else ""
 
 
 def channel_rank_key(st):
@@ -466,13 +474,24 @@ HEAVY_AD_MIN_TIER = "T5"  # 硬性约束: 重度广告 (全程水印/滤不掉�
 
 # 稳定性上限: T0 的线路会被客户端直接选中、不等其他源, 播不出来的代价最高, 所以 T0 另要求稳定.
 # 看该线路的「可播 N/n」: 解析到这条线路的 n 部番 (含补测番剧) 里 N 部实播成功.
-STABLE_MIN_SUBJECTS = 5  # 稳定: 至少在这么多部番上解析到, 且全部实播成功
+STABLE_MIN_SUBJECTS = 5  # 稳定: 至少在这么多部番上解析到, 全部实播成功, 且快测没有失败过
+
+
+def flaky_sids(st):
+    """偶发失败的番: 快测时这条线路在该番上失败过, 但另一次尝试 (另一个候选, 或深采的二次解析) 播成了."""
+    return set(st.get("fail_sids") or ()) & set(st.get("ok_sids") or ())
+
+
+def playable_cell(st):
+    """「可播 N/n」一格; 有偶发失败时附 ⚠️ 和番数."""
+    k = len(flaky_sids(st))
+    return f"{st['ok_n']}/{st['appear']}" + (f" ⚠️{k}" if k else "")
 
 
 def stability_cap(st):
-    """可播稳定性给出的 tier 上限: 稳定 → T0; 有失败或样本不足 → T1."""
+    """可播稳定性给出的 tier 上限: 稳定 → T0; 有失败 (偶发的也算) 或样本不足 → T1."""
     n, ok = st.get("appear") or 0, st.get("ok_n") or 0
-    return "T0" if n >= STABLE_MIN_SUBJECTS and ok >= n else "T1"
+    return "T0" if n >= STABLE_MIN_SUBJECTS and ok >= n and not st.get("fail_sids") else "T1"
 
 
 def capability_tier(st, ignore_stability=False):
@@ -658,7 +677,9 @@ def channel_report(source, tier, cname, c, subjects, deep):
     md.append("| 番剧 | 结果 | 失败原因 |")
     md.append("|---|---|---|")
     for sid, sd in subjects.items():
-        if sid in st["ok_sids"]:
+        if sid in st["ok_sids"] and sid in st["fail_sids"]:
+            mark, reason = "⚠️ 时好时坏", fail_by_subj.get(sd["name"], "") + " (快测失败过, 另一次尝试播成了)"
+        elif sid in st["ok_sids"]:
             mark, reason = "✅ 可播", ""
         elif sd["name"] in fail_by_subj:
             mark, reason = "❌ 失败", fail_by_subj[sd["name"]]
@@ -761,7 +782,10 @@ def main():
     def extra_cell(st):
         """线路在补测番剧上的 可播/解析到, 没解析到过为 -."""
         appear = [sid for sid in st["appear_sids"] if sid in SUPPLEMENTARY]
-        return f"{len([sid for sid in appear if sid in st['ok_sids']])}/{len(appear)}" if appear else "-"
+        if not appear:
+            return "-"
+        k = len([sid for sid in appear if sid in flaky_sids(st)])
+        return f"{len([sid for sid in appear if sid in st['ok_sids']])}/{len(appear)}" + (f" ⚠️{k}" if k else "")
 
     src_pages = {}
     all_channel_stats = []  # (source, tier, cname, st) 供推荐榜
@@ -841,7 +865,8 @@ def main():
               "**T4** ≤轻广告·1080P·≥1.0M·≤8s · **T5** 1080P·≥1.0M · **T6** 无要求. "
               "重度广告 (全程水印/滤不掉的插入广告) 必须落在 T5 及之后.\n")
     md.append(f"> **T0 必须稳定** (会被直接选中): 「可播 N/n」= 解析到该线路的 n 部番里 N 部实播成功 (含补测番剧)."
-              f" n ≥ {STABLE_MIN_SUBJECTS} 且全部可播才能评 T0; 有失败, 或全部可播但不足 {STABLE_MIN_SUBJECTS} 部, 最高 T1. "
+              f" n ≥ {STABLE_MIN_SUBJECTS}、全部可播且快测没有失败过才能评 T0; 有失败 (偶发的也算), 或全部可播但不足 {STABLE_MIN_SUBJECTS} 部, 最高 T1. "
+              "番格 ⚠️ = 快测时这条线路在该番上失败过、另一次尝试播成了 (偶发失败): 仍计入可播, 但按不稳定处理; 「可播」列的 ⚠️k 是这样的番数. "
               "Tier 后的 ↓ = 硬指标够 T0、被稳定性压到 T1 (样本不足的可补测更多番剧).\n")
     md.append("| 源(线路) | Tier | 分辨率 | 码率 | 码率 P10–P90 | 编码 | 起播 | 广告 | 可播 | " + " | ".join(subj_short) + " |")
     md.append("|---|---|---|---|---|---|---|---|---|" + "---|" * n)
@@ -853,7 +878,7 @@ def main():
         capped = "↓" if capability_tier(st, ignore_stability=True) < capability_tier(st) else ""
         md.append(f"| [{source}({disp_ch(cname)})](channels/{fname}) | **{capability_tier(st)}**{capped} | "
                   f"{res_s(st['res'])} | {br_s(st['br'])} | {br_range} | {st['codec'] or '-'} | {ttp_s(st['ttp'])} | "
-                  f"{AD_SHORT[st['ad_rank']]} | {st['ok_n']}/{st['appear']} | {cells} |")
+                  f"{AD_SHORT[st['ad_rank']]} | {playable_cell(st)} | {cells} |")
 
     md.append("\n## 全部可用源 (按广告轻重 → 成功率)\n")
     xh = "补测 | " if extra_sids else ""
