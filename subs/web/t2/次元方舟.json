@@ -1,0 +1,59 @@
+{
+  "id": "ciyuan-fangzhou",
+  "clientVersions": ">=6.3.0",
+  "factoryId": "web-selector",
+  "version": 2,
+  "arguments": {
+    "name": "次元方舟",
+    "description": "",
+    "iconUrl": "https://hec-community-online.cdn.bcebos.com/COMMENT/98d18b1002eb5dd3dd1faf88162b7045/1781019621344.png",
+    "searchConfig": {
+      "searchUrl": "https://www.qkacg.top/index.php/ajax/suggest?mid=1&wd={keyword}&limit=10",
+      "searchUseOnlyFirstWord": true,
+      "searchRemoveSpecial": true,
+      "subjectFormatId": "json-path-indexed",
+      "selectorSubjectFormatJsonPathIndexed": {
+        "selectLinks": "$.list[*].id",
+        "selectNames": "$.list[*].name",
+        "linkTemplate": "/pages/{value}.html",
+        "preferShorterName": true
+      },
+      "channelFormatId": "index-grouped",
+      "selectorChannelFormatFlattened": {
+        "selectChannelNames": ".anthology-tab a",
+        "matchChannelName": "^(?<ch>.+?)\\d*$",
+        "selectEpisodeLists": "ul.anthology-list-play",
+        "selectEpisodesFromList": "a",
+        "selectEpisodeLinksFromList": "",
+        "matchEpisodeSortFromName": "第\\s*(?<ep>.+)\\s*[话集]"
+      },
+      "rawBaseUrl": "https://www.qkacg.top",
+      "defaultResolution": "1080P",
+      "defaultSubtitleLanguage": "CHS",
+      "onlySupportsPlayers": [],
+      "selectMedia": {
+        "distinguishSubjectName": true,
+        "distinguishChannelName": true
+      },
+      "matchVideo": {
+        "enableNestedUrl": true,
+        "matchNestedUrl": "$^",
+        "matchVideoUrl": "(\\/player\\/\\?url=(?<v>https?:\\/\\/(?![^&#]*\\.html)[^&#]+))|(^https?:\\/\\/(?![^?#]*(?:316db64939464961af34630347444fd0|GKwRIasNOruWABAAAARYMCWm))[^?#]+\\.(mp4|m3u8)(\\?[^#]*)?$)",
+        "cookies": "",
+        "addHeadersToVideo": {
+          "referer": ""
+        }
+      }
+    },
+    "tier": 2,
+    "channelTiers": {
+      "次元番B": 1,
+      "次元番C": 2,
+      "次元番G": 6,
+      "次元番T": 6
+    }
+  },
+  "tags": [
+    "hls-ads"
+  ]
+}
