@@ -1,0 +1,69 @@
+{
+  "id": "aniwatch",
+  "clientVersions": ">=6.3.0",
+  "factoryId": "json-api",
+  "version": 1,
+  "arguments": {
+    "name": "AniWatch",
+    "description": "",
+    "iconUrl": "",
+    "tier": 4,
+    "searchConfig": {
+      "baseUrl": "https://www.aniwatch.top",
+      "headers": "Cookie: b=b1\nReferer: https://www.aniwatch.top/",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      "requestInterval": 1000,
+      "searchCacheTtl": 7200000,
+      "defaultResolution": "1080P",
+      "defaultSubtitleLanguage": "CHS",
+      "autoMatch": {
+        "enabled": true,
+        "searchUseSubjectNamesCount": 1,
+        "filterByEpisodeSort": true
+      },
+      "search": {
+        "request": {
+          "url": "https://www.aniwatch.top/api/animes?q={keyword}&page={page}&limit={pageSize}",
+          "method": "GET",
+          "body": "",
+          "headers": ""
+        },
+        "pageSize": 20,
+        "selectItems": "$.data.list[*]",
+        "selectName": "$.title",
+        "selectId": "$.id",
+        "subjectUrlTemplate": "https://www.aniwatch.top/anime/{id}"
+      },
+      "subject": {
+        "request": {
+          "url": "https://www.aniwatch.top/api/animes/{id}/episodes",
+          "method": "GET",
+          "body": "",
+          "headers": ""
+        },
+        "channelFormatId": "no-channel",
+        "episodes": {
+          "selectEpisodes": "$.data[*]",
+          "selectName": "$.title",
+          "selectId": "$.id",
+          "selectSort": "$.number",
+          "selectType": "",
+          "nameTemplate": "{sort} {name}",
+          "episodeUrlTemplate": "https://www.aniwatch.top/play/{id}"
+        }
+      },
+      "play": {
+        "request": {
+          "url": "https://www.aniwatch.top/api/episodes/{id}",
+          "method": "GET",
+          "body": "",
+          "headers": ""
+        },
+        "selectCandidates": "",
+        "selectCandidateChannel": "",
+        "selectVideoUrl": "$.data.video_url",
+        "referer": "https://www.aniwatch.top/"
+      }
+    }
+  }
+}
